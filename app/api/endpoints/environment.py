@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlmodel import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,11 +35,11 @@ class EnvironmentalTalkCreate(BaseModel):
 
 
 class EnvironmentalTalkRead(EnvironmentalTalkCreate):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 class EnvironmentalDrillCreate(BaseModel):
@@ -50,11 +50,11 @@ class EnvironmentalDrillCreate(BaseModel):
 
 
 class EnvironmentalDrillRead(EnvironmentalDrillCreate):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 class EnvironmentalDocumentCreate(BaseModel):
@@ -66,12 +66,12 @@ class EnvironmentalDocumentCreate(BaseModel):
 
 
 class EnvironmentalDocumentRead(EnvironmentalDocumentCreate):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     file_name: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 @router.get("/talks", response_model=List[EnvironmentalTalkRead], status_code=status.HTTP_200_OK)

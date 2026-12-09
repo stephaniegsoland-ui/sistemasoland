@@ -1,10 +1,12 @@
 import uuid
 from typing import Optional, Dict, Any, List
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from datetime import date, datetime
 
 
 class VehicleRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     license_plate: str
     model: str
@@ -13,8 +15,6 @@ class VehicleRead(BaseModel):
     register_date: date
     user_id: Optional[uuid.UUID] = None
 
-    class Config:
-        from_attributes = True
 
 
 class VehicleCreate(BaseModel):
@@ -27,13 +27,13 @@ class VehicleCreate(BaseModel):
 
 
 class TypeRecordRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     color_hex: str
     icon: str
 
-    class Config:
-        from_attributes = True
 
 
 class TypeRecordCreate(BaseModel):
@@ -43,6 +43,8 @@ class TypeRecordCreate(BaseModel):
 
 
 class FleetRecordRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     date: datetime
     km: int
@@ -52,11 +54,11 @@ class FleetRecordRead(BaseModel):
     type_record: Optional[TypeRecordRead] = None
     details: Dict[str, Any]
 
-    class Config:
-        from_attributes = True
 
 
 class VehicleInspectionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     vehicle_id: uuid.UUID
     user_id: uuid.UUID
@@ -79,11 +81,28 @@ class VehicleInspectionRead(BaseModel):
     pdf_file: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 class FleetRecordCreate(BaseModel):
     type_id: int
     km: int
     details: Dict[str, Any] = {}
+
+
+class VehicleTelemetryCreate(BaseModel):
+    vehicle_id: uuid.UUID
+    device_id: Optional[str] = None
+    recorded_at: Optional[datetime] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    fuel_percent: Optional[float] = None
+    engine_temperature_c: Optional[float] = None
+    speed_kmh: Optional[float] = None
+    odometer_km: Optional[float] = None
+    ignition_on: bool = False
+
+
+class VehicleTelemetryRead(VehicleTelemetryCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID

@@ -2,7 +2,7 @@ import uuid
 from typing import Optional, Dict, Any, List
 from sqlmodel import SQLModel, Field, Column, JSON, Relationship
 from sqlalchemy import Text
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 
 class VehicleBase(SQLModel):
@@ -71,3 +71,23 @@ class VehicleInspection(SQLModel, table=True):
     notes: Optional[str] = None
     pdf_file: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+class VehicleTelemetry(SQLModel, table=True):
+    __tablename__ = "vehicle_telemetry"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    vehicle_id: uuid.UUID = Field(foreign_key="vehicles.id", nullable=False, index=True)
+    device_id: Optional[str] = Field(default=None, max_length=100, index=True)
+    recorded_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        nullable=False,
+        index=True,
+    )
+    latitude: Optional[float] = Field(default=None)
+    longitude: Optional[float] = Field(default=None)
+    fuel_percent: Optional[float] = Field(default=None)
+    engine_temperature_c: Optional[float] = Field(default=None)
+    speed_kmh: Optional[float] = Field(default=None)
+    odometer_km: Optional[float] = Field(default=None)
+    ignition_on: bool = Field(default=False)

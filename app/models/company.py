@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import List, Optional
 
 from sqlmodel import Field, Relationship, SQLModel
@@ -17,8 +17,8 @@ class Company(SQLModel, table=True):
     contact_name: Optional[str] = Field(default=None, nullable=True)
     status: str = Field(default="activo", nullable=False)
     default_retention_percent: float = Field(default=0.0, nullable=False)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     retentions: List["CompanyRetention"] = Relationship(back_populates="company")
 
@@ -33,7 +33,7 @@ class CompanyRetention(SQLModel, table=True):
     percent: float = Field(default=0.0, nullable=False)
     status: str = Field(default="pendiente", nullable=False)
     due_date: Optional[date] = Field(default=None, nullable=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     company: Optional[Company] = Relationship(back_populates="retentions")
 
@@ -54,7 +54,7 @@ class InvoiceRetention(SQLModel, table=True):
     retention_status: str = Field(default="pending", nullable=False)
     collected: bool = Field(default=False, nullable=False)
     image_url: Optional[str] = Field(default=None, nullable=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     company: Optional[Company] = Relationship()

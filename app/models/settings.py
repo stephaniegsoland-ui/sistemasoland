@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import Column, JSON, Text
@@ -19,7 +19,7 @@ class SystemSettings(SQLModel, table=True):
     ocr_language: str = Field(default="auto", max_length=8)
     max_document_upload_mb: int = Field(default=15, ge=1, le=50)
     updated_by: Optional[uuid.UUID] = Field(default=None, foreign_key="user.id", nullable=True)
-    updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
 
 
 class AuditLog(SQLModel, table=True):
@@ -32,4 +32,4 @@ class AuditLog(SQLModel, table=True):
     entity_type: str = Field(max_length=100, nullable=False)
     entity_id: Optional[str] = Field(default=None, max_length=64, nullable=True)
     details: Dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
-    created_at: datetime = Field(default_factory=datetime.utcnow, index=True, nullable=False)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None), index=True, nullable=False)

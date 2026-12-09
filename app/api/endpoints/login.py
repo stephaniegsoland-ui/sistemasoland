@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, status
@@ -44,7 +44,7 @@ async def login_with_optional_mfa(
             user.mfa_recovery_codes = remaining_codes
             recovery_code_used = True
 
-    user.last_login_at = datetime.utcnow()
+    user.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
     session.add(user)
     add_audit_entry(session, actor=user, action="auth.login", entity_type="user", entity_id=str(user.id), details={"recovery_code_used": recovery_code_used})
     await session.commit()

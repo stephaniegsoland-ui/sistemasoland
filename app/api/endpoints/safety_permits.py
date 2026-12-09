@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlmodel import Field, SQLModel, select
 from sqlalchemy import Column, Text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -98,6 +98,8 @@ class SecurityDocument(SQLModel, table=True):
 
 
 class SecurityDocumentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     title: str
     category: str
@@ -107,8 +109,6 @@ class SecurityDocumentRead(BaseModel):
     uploaded_by: uuid.UUID
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 class PermitRisk(BaseModel):

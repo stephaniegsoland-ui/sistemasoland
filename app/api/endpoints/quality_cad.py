@@ -6,7 +6,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field as PydanticField, field_validator
+from pydantic import BaseModel, ConfigDict, Field as PydanticField, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -63,6 +63,8 @@ class QualityRecordUpdate(BaseModel):
 
 
 class QualityRecordRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     record_type: str
     title: str
@@ -75,11 +77,11 @@ class QualityRecordRead(BaseModel):
     created_by: uuid.UUID
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 class CADDrawingRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     title: str
     drawing_code: Optional[str]
@@ -91,8 +93,6 @@ class CADDrawingRead(BaseModel):
     uploaded_by: uuid.UUID
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 @router.get("/quality/records", response_model=list[QualityRecordRead])

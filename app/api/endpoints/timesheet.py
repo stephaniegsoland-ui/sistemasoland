@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from typing import List, Dict, Any
-from datetime import datetime, date, time
+from datetime import datetime, date, time, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -23,7 +23,7 @@ def _parse_time_str(s: str):
         try:
             # HH:MM
             h, m = s.split(":")
-            today = datetime.utcnow().date()
+            today = datetime.now(timezone.utc).date()
             return datetime.combine(today, time(int(h), int(m)))
         except Exception:
             return None

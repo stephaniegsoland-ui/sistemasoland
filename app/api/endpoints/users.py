@@ -135,7 +135,7 @@ async def update_my_profile(
         if isinstance(value, str):
             value = value.strip()
             if key in {"username", "email"} and not value:
-                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{key} no puede quedar vacío.")
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{key} no puede quedar vacío.")
             update_data[key] = value or None
 
     for field_name in ("username", "email"):

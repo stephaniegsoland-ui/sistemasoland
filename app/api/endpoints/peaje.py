@@ -1,6 +1,6 @@
 import uuid
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile, HTTPException, status
@@ -62,7 +62,7 @@ async def create_peaje(
         "type": type,
         "notes": notes,
         "file": f"/static/peajes/{filename}",
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
         "created_by": getattr(user, "id", None),
     }
 

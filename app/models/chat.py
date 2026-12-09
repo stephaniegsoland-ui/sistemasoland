@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlmodel import SQLModel, Field
 
 
@@ -13,4 +13,4 @@ class ChatMessage(SQLModel, table=True):
     message_type: str = Field(default="info", nullable=False, index=True)
     reference_title: str | None = Field(default=None, nullable=True)
     reference_url: str | None = Field(default=None, nullable=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False, index=True)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False, index=True)

@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Optional, List
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CompanyBase(BaseModel):
@@ -32,12 +32,11 @@ class CompanyUpdate(BaseModel):
 
 
 class CompanyRead(CompanyBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     created_at: datetime
     updated_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class CompanyRetentionBase(BaseModel):
@@ -62,11 +61,10 @@ class CompanyRetentionUpdate(BaseModel):
 
 
 class CompanyRetentionRead(CompanyRetentionBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class InvoiceRetentionBase(BaseModel):
@@ -104,12 +102,11 @@ class InvoiceRetentionUpdate(BaseModel):
 
 
 class InvoiceRetentionRead(InvoiceRetentionBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     created_at: datetime
     updated_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class CompanyWithRetentions(CompanyRead):

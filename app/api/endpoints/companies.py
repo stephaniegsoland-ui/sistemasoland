@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -67,8 +67,8 @@ async def create_company(
         contact_name=company_in.contact_name,
         status=company_in.status or "activo",
         default_retention_percent=float(company_in.default_retention_percent or 0),
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        updated_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
     session.add(company)
     await session.commit()
@@ -112,7 +112,7 @@ async def update_company(
     for field, value in update_data.items():
         if value is not None:
             setattr(company, field, value)
-    company.updated_at = datetime.utcnow()
+    company.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     session.add(company)
     await session.commit()
     await session.refresh(company)
@@ -169,7 +169,7 @@ async def create_company_retention(
         due_date=retention_in.due_date,
     )
     session.add(retention)
-    company.updated_at = datetime.utcnow()
+    company.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await session.commit()
     await session.refresh(retention)
     return retention

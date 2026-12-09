@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlmodel import Field, SQLModel
@@ -13,7 +13,7 @@ class EnvironmentalTalk(SQLModel, table=True):
     date: str = Field(default="Próxima", nullable=False)
     audience: str = Field(default="Todo el personal", nullable=False)
     owner: str = Field(nullable=False)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
 
 class EnvironmentalDrill(SQLModel, table=True):
@@ -24,7 +24,7 @@ class EnvironmentalDrill(SQLModel, table=True):
     date: str = Field(default="Próxima", nullable=False)
     zone: str = Field(nullable=False)
     status: str = Field(default="Programado", nullable=False)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
 
 class EnvironmentalDocument(SQLModel, table=True):
@@ -36,4 +36,4 @@ class EnvironmentalDocument(SQLModel, table=True):
     owner: str = Field(default="Dpto. Ambiente", nullable=False)
     comment: Optional[str] = Field(default=None, nullable=True)
     file_name: Optional[str] = Field(default=None, nullable=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))

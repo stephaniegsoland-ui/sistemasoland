@@ -1,7 +1,7 @@
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -78,7 +78,7 @@ async def create_procura(
     new_procura.requester_name = user.username
     new_procura.requester_department = getattr(user, "department", None)
     new_procura.status = "pending"
-    new_procura.updated_at = datetime.utcnow()
+    new_procura.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     session.add(new_procura)
     await session.commit()
@@ -146,7 +146,7 @@ async def update_procura(
         if key == "status" and value != previous_status:
             status_changed = True
 
-    procura.updated_at = datetime.utcnow()
+    procura.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     session.add(procura)
 
     notification = None

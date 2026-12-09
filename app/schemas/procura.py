@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import Optional, Dict, Any, List
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class ProcuraItemRead(BaseModel):
@@ -19,6 +19,8 @@ class ProcuraItemCreate(BaseModel):
 
 
 class ProcuraRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     reference: Optional[str]
     description: Optional[str]
@@ -35,8 +37,6 @@ class ProcuraRead(BaseModel):
     items: List[ProcuraItemRead] = []
     attribute: Dict[str, Any]
 
-    class Config:
-        from_attributes = True
 
 
 class ProcuraCreate(BaseModel):

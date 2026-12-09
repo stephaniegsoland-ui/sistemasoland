@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from io import BytesIO
 from itertools import product
 from pathlib import Path
@@ -14,13 +14,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_async_session
 from app.core.vision import classify_image_bytes
-from app.models.vehicle import Vehicle, FleetRecord, TypeRecord, VehicleInspection
+from app.core.notifications import broadcast_notification
+from app.models.vehicle import Vehicle, FleetRecord, TypeRecord, VehicleInspection, VehicleTelemetry
+from app.models.notification import Notification
 from app.schemas.vehicle import (
     VehicleCreate,
     VehicleRead,
     FleetRecordCreate,
     FleetRecordRead,
     VehicleInspectionRead,
+    VehicleTelemetryCreate,
+    VehicleTelemetryRead,
 )
 from app.core.auth import current_active_user, get_supervisor_or_admin
 from app.core.storage import media_dir, read_upload, safe_filename_suffix
@@ -424,6 +428,104 @@ async def list_vehicles(
     user: User = Depends(current_active_user),
 ):
     result = await session.execute(select(Vehicle))
+    return result.scalars().all()
+
+
+@router.post("/telemetry", response_model=VehicleTelemetryRead, status_code=status.HTTP_201_CREATED)
+async def ingest_vehicle_telemetry(
+    telemetry_in: VehicleTelemetryCreate,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+):
+    vehicle = await session.get(Vehicle, telemetry_in.vehicle_id)
+    if not vehicle:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehículo no encontrado.")
+
+    if telemetry_in.latitude is not None and not -90 <= telemetry_in.latitude <= 90:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Latitud fuera de rango.")
+    if telemetry_in.longitude is not None and not -180 <= telemetry_in.longitude <= 180:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Longitud fuera de rango.")
+    if telemetry_in.fuel_percent is not None and not 0 <= telemetry_in.fuel_percent <= 100:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="El combustible debe estar entre 0 y 100.")
+
+    telemetry_data = telemetry_in.model_dump(exclude_unset=True)
+    telemetry_data.setdefault("recorded_at", datetime.now(timezone.utc).replace(tzinfo=None))
+    telemetry = VehicleTelemetry.model_validate(telemetry_data)
+    session.add(telemetry)
+
+    vehicle.km_actual = max(vehicle.km_actual, int(telemetry_data.get("odometer_km") or vehicle.km_actual))
+    session.add(vehicle)
+
+    alerts: list[str] = []
+    if telemetry.fuel_percent is not None and telemetry.fuel_percent <= 15:
+        alerts.append(f"Combustible bajo: {telemetry.fuel_percent:.1f}%")
+    if telemetry.engine_temperature_c is not None and telemetry.engine_temperature_c >= 105:
+        alerts.append(f"Temperatura crítica del motor: {telemetry.engine_temperature_c:.1f} °C")
+
+    if alerts:
+        recipient_id = str(vehicle.user_id or user.id)
+        message = f"{vehicle.license_plate}: " + " · ".join(alerts)
+        notification = Notification(
+            user_id=recipient_id,
+            title="Alerta preventiva de vehículo",
+            message=message,
+            type="vehicle_alert",
+            payload=str(vehicle.id),
+        )
+        session.add(notification)
+        broadcast_notification(
+            vehicle.user_id or user.id,
+            {
+                "title": notification.title,
+                "message": notification.message,
+                "type": notification.type,
+                "payload": notification.payload,
+            },
+        )
+
+    await session.commit()
+    await session.refresh(telemetry)
+    return telemetry
+
+
+@router.get("/telemetry/latest", response_model=List[VehicleTelemetryRead])
+async def latest_vehicle_telemetry(
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+):
+    vehicles_result = await session.execute(select(Vehicle))
+    vehicle_ids = [vehicle.id for vehicle in vehicles_result.scalars().all()]
+    latest: list[VehicleTelemetry] = []
+    for vehicle_id in vehicle_ids:
+        result = await session.execute(
+            select(VehicleTelemetry)
+            .where(VehicleTelemetry.vehicle_id == vehicle_id)
+            .order_by(VehicleTelemetry.recorded_at.desc())
+            .limit(1)
+        )
+        telemetry = result.scalar_one_or_none()
+        if telemetry:
+            latest.append(telemetry)
+    return latest
+
+
+@router.get("/telemetry/{vehicle_id}", response_model=List[VehicleTelemetryRead])
+async def vehicle_telemetry_history(
+    vehicle_id: uuid.UUID,
+    limit: int = 100,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+):
+    if limit < 1:
+        limit = 1
+    if limit > 500:
+        limit = 500
+    result = await session.execute(
+        select(VehicleTelemetry)
+        .where(VehicleTelemetry.vehicle_id == vehicle_id)
+        .order_by(VehicleTelemetry.recorded_at.desc())
+        .limit(limit)
+    )
     return result.scalars().all()
 
 

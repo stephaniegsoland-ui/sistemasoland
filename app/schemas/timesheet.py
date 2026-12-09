@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class TimesheetEntryCreate(BaseModel):
@@ -27,6 +27,8 @@ class TimesheetCreate(BaseModel):
 
 
 class TimesheetRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     user_id: uuid.UUID
     user_name: Optional[str]
@@ -40,5 +42,3 @@ class TimesheetRead(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        orm_mode = True

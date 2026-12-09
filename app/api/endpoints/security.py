@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlmodel import Field, SQLModel, select
 from sqlalchemy import Column, Text, or_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,6 +63,8 @@ class SecurityEppReport(SQLModel, table=True):
 
 
 class SecurityEppReportRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     user_id: uuid.UUID
     operator_name: Optional[str] = None
@@ -81,8 +83,6 @@ class SecurityEppReportRead(BaseModel):
     decision_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 
 class SecurityEppAnalysisResult(BaseModel):
@@ -246,7 +246,7 @@ def parse_roboflow_predictions(
     ]
     if len(people) != 1 or len(full_body_people) != 1:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="No se pudo confirmar una sola persona con el cuerpo completo. Toma una foto clara, de frente y de cuerpo completo.",
         )
 
@@ -259,7 +259,7 @@ def parse_roboflow_predictions(
         and full_body_box[3] >= person_box[3]
     ):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="El modelo no pudo confirmar que el cuerpo completo esté visible. Toma otra foto.",
         )
 
@@ -271,7 +271,7 @@ def parse_roboflow_predictions(
     )
     if not face_in_person:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="No se detectó claramente el rostro de la persona. Toma una foto de frente y bien iluminada.",
         )
 

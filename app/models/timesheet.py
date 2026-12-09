@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from typing import Optional, Dict, Any, List
 from sqlmodel import SQLModel, Field, Column, JSON
 
@@ -16,5 +16,5 @@ class Timesheet(SQLModel, table=True):
     total_hours: float = Field(default=0.0)
     viaticos: float = Field(default=0.0)
     status: str = Field(default="pending")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))

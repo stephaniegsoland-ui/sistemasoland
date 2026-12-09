@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Literal, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -154,7 +154,7 @@ async def save_system_settings(
     for field, value in values.items():
         setattr(settings, field, value.strip() or None if isinstance(value, str) else value)
     settings.updated_by = user.id
-    settings.updated_at = datetime.utcnow()
+    settings.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     session.add(settings)
     add_audit_entry(session, actor=user, action="system.settings.updated", entity_type="system_settings", entity_id="general", details={"fields": list(values)})
     await session.commit()

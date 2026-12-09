@@ -1,6 +1,6 @@
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
@@ -35,7 +35,7 @@ class ScannedDocument(SQLModel, table=True):
     document_type: Optional[str] = Field(default=None, max_length=255)
     information: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     expiration_date: Optional[date] = Field(default=None, nullable=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
 
 
 class DocumentRead(BaseModel):

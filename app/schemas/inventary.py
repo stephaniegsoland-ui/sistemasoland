@@ -1,6 +1,6 @@
 import uuid
 from typing import Dict, Any, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class CategoryRead(BaseModel):
@@ -17,6 +17,8 @@ class CategoryCreate(BaseModel):
 
 
 class ItemInventaryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     name: str
     quantity: int
@@ -24,8 +26,6 @@ class ItemInventaryRead(BaseModel):
     category_id: int
     category: Optional[CategoryRead] = None
 
-    class Config:
-        from_attributes = True
 
 
 class ItemInventaryCreate(BaseModel):

@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from sqlalchemy import Column, Date, DateTime, String, Text
@@ -20,8 +20,8 @@ class QualityRecord(SQLModel, table=True):
     due_date: Optional[date] = Field(default=None, sa_column=Column(Date, nullable=True))
     created_by: uuid.UUID = Field(foreign_key="user.id", nullable=False)
     created_at: datetime = Field(
-        default_factory=datetime.utcnow,
-        sa_column=Column(DateTime, nullable=False, default=datetime.utcnow),
+        default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        sa_column=Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)),
     )
 
 
@@ -39,6 +39,6 @@ class CADDrawing(SQLModel, table=True):
     file_size: int = Field(nullable=False)
     uploaded_by: uuid.UUID = Field(foreign_key="user.id", nullable=False)
     created_at: datetime = Field(
-        default_factory=datetime.utcnow,
-        sa_column=Column(DateTime, nullable=False, default=datetime.utcnow),
+        default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        sa_column=Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)),
     )

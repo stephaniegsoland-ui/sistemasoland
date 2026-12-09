@@ -4,7 +4,7 @@ import os
 import re
 import shutil
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -323,7 +323,7 @@ async def admin_overview(
     company_retentions_result = await session.execute(select(CompanyRetention))
     company_retentions = company_retentions_result.scalars().all()
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     current_month = (now.year, now.month)
     total_retentions_month = sum(
         float(invoice.retention_amount or 0)
@@ -397,7 +397,7 @@ async def admin_activity(
 
     if not items:
         items.append({
-            "date": datetime.utcnow().isoformat(),
+            "date": datetime.now(timezone.utc).isoformat(),
             "action": "No hay actividad reciente",
             "actor": "Sistema",
             "detail": "El módulo de administración aún no registró movimientos.",
@@ -534,7 +534,7 @@ async def update_invoice_status(
         invoice.collected = bool(collected)
         invoice.retention_status = "collected" if invoice.collected else "pending"
 
-    invoice.updated_at = datetime.utcnow()
+    invoice.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await session.commit()
     await session.refresh(invoice)
     return invoice

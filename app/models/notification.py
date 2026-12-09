@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Boolean, Column, DateTime, String
 from sqlmodel import SQLModel, Field
 
@@ -31,8 +31,8 @@ class Notification(SQLModel, table=True):
         sa_column=Column("is_read", Boolean, nullable=False, default=False),
     )
     created_at: datetime = Field(
-        default_factory=datetime.utcnow,
-        sa_column=Column("created_at", DateTime, nullable=False, default=datetime.utcnow),
+        default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        sa_column=Column("created_at", DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)),
     )
 
     @property
