@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,13 @@ from app.models.environment import EnvironmentalDrill, EnvironmentalDocument, En
 from app.models.user import User
 
 STATIC_ENVIRONMENT_DIR = media_dir("environment", "documents")
+logger = logging.getLogger(__name__)
+ENVIRONMENT_DOCUMENT_ALLOWED_EXTENSIONS = {
+    ".pdf", ".dwg", ".dxf", ".dwt", ".dgn", ".step", ".stp", ".iges", ".igs",
+    ".stl", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".doc", ".docx", ".xls",
+    ".xlsx", ".csv", ".txt",
+}
+ENVIRONMENT_DOCUMENT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 router = APIRouter()
 
@@ -175,18 +183,24 @@ async def upload_document(
     destination = STATIC_ENVIRONMENT_DIR / stored_name
     contents = await read_upload(
         file,
-        allowed_extensions={".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"},
+        allowed_extensions=ENVIRONMENT_DOCUMENT_ALLOWED_EXTENSIONS,
+        max_bytes=ENVIRONMENT_DOCUMENT_MAX_UPLOAD_BYTES,
     )
-    destination.write_bytes(contents)
-
-    document = EnvironmentalDocument(
-        title=title.strip(),
-        type=doc_type or "PDF",
-        owner=owner or "Dpto. Ambiente",
-        comment=comment,
-        file_name=f"/static/environment/documents/{stored_name}",
-    )
-    session.add(document)
-    await session.commit()
-    await session.refresh(document)
-    return document
+    try:
+        destination.write_bytes(contents)
+        document = EnvironmentalDocument(
+            title=title.strip(),
+            type=doc_type or "PDF",
+            owner=owner or "Dpto. Ambiente",
+            comment=comment,
+            file_name=f"/static/environment/documents/{stored_name}",
+        )
+        session.add(document)
+        await session.commit()
+        await session.refresh(document)
+        return document
+    except Exception:
+        await session.rollback()
+        destination.unlink(missing_ok=True)
+        logger.exception("Could not save environmental document metadata")
+        raise

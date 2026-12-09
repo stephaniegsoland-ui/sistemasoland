@@ -1,5 +1,6 @@
 import io
 import importlib.util
+import logging
 import pkgutil
 import re
 import uuid
@@ -8,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlmodel import Field, SQLModel, select
 from sqlalchemy import Column, Text
@@ -15,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from PIL import Image, ImageEnhance, ImageOps
 
 from app.core.auth import current_active_user
-from app.core.storage import media_dir, read_upload
+from app.core.storage import media_dir, read_upload, safe_filename_suffix
 from app.core.db import get_async_session
 from app.models.user import User
 
@@ -52,6 +54,14 @@ except Exception:
 
 PERMIT_DIR = media_dir("security", "permits")
 PERMIT_DIR.mkdir(parents=True, exist_ok=True)
+SECURITY_DOCUMENTS_DIR = media_dir("security", "documents")
+SECURITY_DOCUMENT_ALLOWED_EXTENSIONS = {
+    ".pdf", ".dwg", ".dxf", ".dwt", ".dgn", ".step", ".stp", ".iges", ".igs",
+    ".stl", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".doc", ".docx", ".xls",
+    ".xlsx", ".csv", ".txt",
+}
+SECURITY_DOCUMENT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -71,6 +81,34 @@ class SafetyPermit(SQLModel, table=True):
     personnel: Optional[str] = None
     risks: str = Field(default="")
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+class SecurityDocument(SQLModel, table=True):
+    __tablename__ = "security_documents"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    title: str = Field(max_length=200)
+    category: str = Field(default="Documentos", max_length=80)
+    notes: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    original_filename: str = Field(max_length=255)
+    stored_filename: str = Field(max_length=80, unique=True)
+    file_size: int
+    uploaded_by: uuid.UUID = Field(foreign_key="user.id", nullable=False)
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
+class SecurityDocumentRead(BaseModel):
+    id: uuid.UUID
+    title: str
+    category: str
+    notes: Optional[str]
+    original_filename: str
+    file_size: int
+    uploaded_by: uuid.UUID
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
 
 
 class PermitRisk(BaseModel):
@@ -123,6 +161,108 @@ class SafetyDocumentAnalysisRead(BaseModel):
     activity: Optional[str] = None
     work_area: Optional[str] = None
     risks: List[PermitRisk]
+
+
+@router.get("/documents", response_model=List[SecurityDocumentRead])
+async def list_security_documents(
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+):
+    result = await session.execute(
+        select(SecurityDocument).order_by(SecurityDocument.created_at.desc())
+    )
+    return result.scalars().all()
+
+
+@router.post(
+    "/documents",
+    response_model=SecurityDocumentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_security_document(
+    title: str = Form(..., max_length=200),
+    category: str = Form("Documentos", max_length=80),
+    notes: Optional[str] = Form(None, max_length=5000),
+    file: UploadFile = File(...),
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+):
+    normalized_title = title.strip()
+    if not normalized_title:
+        raise HTTPException(status_code=400, detail="El nombre del archivo es obligatorio.")
+    if not file.filename or not file.filename.strip():
+        raise HTTPException(status_code=400, detail="Debe adjuntar un archivo.")
+
+    contents = await read_upload(
+        file,
+        allowed_extensions=SECURITY_DOCUMENT_ALLOWED_EXTENSIONS,
+        max_bytes=SECURITY_DOCUMENT_MAX_UPLOAD_BYTES,
+    )
+    document_id = uuid.uuid4()
+    suffix = safe_filename_suffix(file.filename, "")
+    stored_filename = f"{document_id.hex}{suffix}"
+    destination = SECURITY_DOCUMENTS_DIR / stored_filename
+
+    try:
+        destination.write_bytes(contents)
+        document = SecurityDocument(
+            id=document_id,
+            title=normalized_title,
+            category=(category or "").strip() or "Documentos",
+            notes=(notes or "").strip() or None,
+            original_filename=Path(file.filename.replace("\\", "/")).name,
+            stored_filename=stored_filename,
+            file_size=len(contents),
+            uploaded_by=user.id,
+        )
+        session.add(document)
+        await session.commit()
+        await session.refresh(document)
+        return document
+    except Exception:
+        await session.rollback()
+        destination.unlink(missing_ok=True)
+        logger.exception("Could not save security document")
+        raise
+
+
+@router.get("/documents/{document_id}/file")
+async def download_security_document(
+    document_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+):
+    document = await session.get(SecurityDocument, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Archivo de seguridad no encontrado.")
+
+    file_path = SECURITY_DOCUMENTS_DIR / document.stored_filename
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="El archivo ya no está disponible.")
+    return FileResponse(file_path, filename=document.original_filename)
+
+
+@router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_security_document(
+    document_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+):
+    document = await session.get(SecurityDocument, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Archivo de seguridad no encontrado.")
+
+    file_path = SECURITY_DOCUMENTS_DIR / document.stored_filename
+    await session.delete(document)
+    await session.commit()
+    try:
+        file_path.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.exception("Could not remove security document %s", document.id)
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo eliminar el archivo almacenado.",
+        ) from exc
 
 
 RISK_RULES = [
