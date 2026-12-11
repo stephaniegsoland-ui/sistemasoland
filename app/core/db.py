@@ -216,6 +216,22 @@ async def _create_db_and_tables_once():
                         await conn.exec_driver_sql(
                             f'ALTER TABLE "user" ADD COLUMN "{column}" {column_type}'
                         )
+                result = await conn.execute(text('PRAGMA table_info("inventary")'))
+                inventory_columns = {row[1] for row in result.fetchall()}
+                if "minimum_quantity" not in inventory_columns:
+                    await conn.exec_driver_sql(
+                        'ALTER TABLE "inventary" ADD COLUMN "minimum_quantity" INTEGER NOT NULL DEFAULT 5'
+                    )
+                result = await conn.execute(text('PRAGMA table_info("vehicles")'))
+                vehicle_columns = {row[1] for row in result.fetchall()}
+                for column, column_type in {
+                    "service_interval_km": "INTEGER NULL",
+                    "last_service_km": "INTEGER NULL",
+                }.items():
+                    if column not in vehicle_columns:
+                        await conn.exec_driver_sql(
+                            f'ALTER TABLE "vehicles" ADD COLUMN "{column}" {column_type}'
+                        )
                 result = await conn.execute(text('PRAGMA table_info("scanned_documents")'))
                 existing_document_columns = {row[1] for row in result.fetchall()}
                 sqlite_document_columns = {
@@ -238,6 +254,19 @@ async def _create_db_and_tables_once():
                         await conn.exec_driver_sql(
                             f'ALTER TABLE "system_settings" ADD COLUMN "{column}" {column_type}'
                         )
+                result = await conn.execute(text('PRAGMA table_info("chat_message")'))
+                chat_columns = {row[1] for row in result.fetchall()}
+                if chat_columns:
+                    for column in ("reply_to_id", "edited_at", "deleted_at", "group_id"):
+                        if column not in chat_columns:
+                            column_type = (
+                                "CHAR(32) NULL"
+                                if column in {"reply_to_id", "group_id"}
+                                else "DATETIME NULL"
+                            )
+                            await conn.exec_driver_sql(
+                                f'ALTER TABLE "chat_message" ADD COLUMN "{column}" {column_type}'
+                            )
                 return
 
             async def table_exists(table_name: str) -> bool:
@@ -330,6 +359,13 @@ async def _create_db_and_tables_once():
                     "summary_tags": "JSON NULL",
                     "pdf_file": "VARCHAR(255) NULL",
                 },
+                "inventary": {
+                    "minimum_quantity": "INT NOT NULL DEFAULT 5",
+                },
+                "vehicles": {
+                    "service_interval_km": "INT NULL",
+                    "last_service_km": "INT NULL",
+                },
                 "security_epp_report": {
                     "summary": "TEXT NOT NULL",
                     "recommendations": "TEXT NULL",
@@ -355,6 +391,10 @@ async def _create_db_and_tables_once():
                     "message_type": "VARCHAR(50) NOT NULL DEFAULT 'info'",
                     "reference_title": "VARCHAR(255) NULL",
                     "reference_url": "VARCHAR(500) NULL",
+                    "reply_to_id": "CHAR(32) NULL",
+                    "edited_at": "DATETIME NULL",
+                    "deleted_at": "DATETIME NULL",
+                    "group_id": "CHAR(32) NULL",
                 },
                 "invoice_retentions": {
                     "taxable_base": "FLOAT NOT NULL DEFAULT 0.0",

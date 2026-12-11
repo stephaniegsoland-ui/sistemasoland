@@ -24,6 +24,7 @@ class UserPreferences(BaseModel):
     language: Literal["es-VE", "es-PE"] = "es-VE"
     density: Literal["comfortable", "compact"] = "comfortable"
     text_size: Literal["normal", "large"] = "normal"
+    seasonal_theme: Literal["classic", "christmas", "halloween", "ocean", "spring"] = "classic"
     reduce_motion: bool = False
 
     @field_validator("timezone")

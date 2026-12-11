@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional, Dict, Any, List
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field as PydanticField
 from datetime import date, datetime
 
 
@@ -14,6 +14,8 @@ class VehicleRead(BaseModel):
     status: str
     register_date: date
     user_id: Optional[uuid.UUID] = None
+    service_interval_km: Optional[int] = None
+    last_service_km: Optional[int] = None
 
 
 
@@ -24,6 +26,22 @@ class VehicleCreate(BaseModel):
     status: str = "Activo"
     register_date: date = date.today()
     user_id: Optional[uuid.UUID] = None
+    service_interval_km: Optional[int] = PydanticField(default=None, ge=0)
+    last_service_km: Optional[int] = PydanticField(default=None, ge=0)
+
+
+class VehicleUpdate(BaseModel):
+    license_plate: Optional[str] = None
+    model: Optional[str] = None
+    km_actual: Optional[int] = PydanticField(default=None, ge=0)
+    status: Optional[str] = None
+    user_id: Optional[uuid.UUID] = None
+    service_interval_km: Optional[int] = PydanticField(default=None, ge=0)
+    last_service_km: Optional[int] = PydanticField(default=None, ge=0)
+
+
+class ServiceCompletion(BaseModel):
+    service_km: Optional[int] = PydanticField(default=None, ge=0)
 
 
 class TypeRecordRead(BaseModel):

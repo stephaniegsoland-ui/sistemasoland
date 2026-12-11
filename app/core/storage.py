@@ -34,7 +34,8 @@ async def read_upload(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Tipo de archivo no permitido.",
         )
-    if file.content_type and content_types and file.content_type.lower() not in content_types:
+    content_type = (file.content_type or "").lower().split(";", 1)[0].strip()
+    if content_type and content_types and content_type not in content_types:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Tipo de contenido no permitido.",

@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,8 +8,13 @@ from typing import List
 
 from app.core.db import get_async_session
 from app.models.inventory import ItemInventary, Category
-from app.schemas.inventary import ItemInventaryRead, ItemInventaryCreate
-from app.core.auth import current_active_user
+from app.schemas.inventary import (
+    InventoryImportRequest,
+    InventoryMinimumUpdate,
+    ItemInventaryRead,
+    ItemInventaryCreate,
+)
+from app.core.auth import current_active_user, get_supervisor_or_admin
 from app.models.user import User
 
 router = APIRouter()
@@ -89,10 +96,12 @@ async def get_dashboard_resumen(
             ItemInventary.id,
             ItemInventary.name,
             ItemInventary.quantity,
+            ItemInventary.minimum_quantity,
             Category.name,
             Category.color_hex,
         )
-        .join(ItemInventary, Category.id == ItemInventary.category_id)
+        .select_from(ItemInventary)
+        .join(Category, Category.id == ItemInventary.category_id)
         .order_by(ItemInventary.name.asc(), ItemInventary.id.asc())
     )
     result = await session.execute(query)
@@ -102,13 +111,93 @@ async def get_dashboard_resumen(
     # Return one chart entry per inventory item. Category totals remain available
     # through the categories endpoint used by the second dashboard chart.
     for row in rows:
-        item_id, name, quantity, category_name, color = row
+        item_id, name, quantity, minimum_quantity, category_name, color = row
         items.append({
             "id": item_id,
             "name": name,
             "cantidad": int(quantity or 0),
+            "minimum_quantity": int(minimum_quantity or 0),
+            "low_stock": int(quantity or 0) <= int(minimum_quantity or 0),
             "category": category_name,
             "fill": color or "#3b82f6",
         })
 
     return {"items": items}
+
+
+@router.patch("/items/{item_id}/minimum", response_model=ItemInventaryRead)
+async def update_minimum_quantity(
+    item_id: str,
+    update: InventoryMinimumUpdate,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(get_supervisor_or_admin),
+):
+    try:
+        item_uuid = uuid.UUID(item_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="ID de artículo inválido.") from exc
+    result = await session.execute(
+        select(ItemInventary)
+        .where(ItemInventary.id == item_uuid)
+        .options(selectinload(ItemInventary.category))
+    )
+    item = result.scalar_one_or_none()
+    if not item:
+        raise HTTPException(status_code=404, detail="Artículo no encontrado.")
+    item.minimum_quantity = update.minimum_quantity
+    session.add(item)
+    await session.commit()
+    await session.refresh(item)
+    return item
+
+
+@router.post("/items/import", response_model=list[ItemInventaryRead])
+async def import_inventory_items(
+    request: InventoryImportRequest,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(get_supervisor_or_admin),
+):
+    category = await session.get(Category, request.category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Categoría no encontrada.")
+
+    normalized_names = [row.name.strip().casefold() for row in request.items]
+    if len(set(normalized_names)) != len(normalized_names):
+        raise HTTPException(status_code=422, detail="El CSV contiene nombres de artículo duplicados.")
+
+    existing_result = await session.execute(
+        select(ItemInventary).where(
+            ItemInventary.category_id == request.category_id
+        )
+    )
+    existing_items = {
+        item.name.strip().casefold(): item
+        for item in existing_result.scalars().all()
+    }
+
+    imported: list[ItemInventary] = []
+    for row in request.items:
+        name = row.name.strip()
+        item = existing_items.get(name.casefold())
+        if item:
+            item.quantity = row.quantity
+            if row.minimum_quantity is not None:
+                item.minimum_quantity = row.minimum_quantity
+            item.attribute = row.attribute
+        else:
+            item = ItemInventary(
+                name=name,
+                quantity=row.quantity,
+                minimum_quantity=row.minimum_quantity if row.minimum_quantity is not None else 5,
+                category_id=request.category_id,
+                attribute=row.attribute,
+            )
+            existing_items[name.casefold()] = item
+        session.add(item)
+        imported.append(item)
+
+    await session.commit()
+    for item in imported:
+        await session.refresh(item)
+        item.category = category
+    return imported

@@ -73,6 +73,7 @@ async def send_document_expiry_reminders() -> int:
                     "title": notification.title,
                     "message": notification.message,
                     "type": notification.type,
+                    "payload": notification.payload,
                     "read": notification.is_read,
                     "created_at": notification.created_at.isoformat(),
                 })

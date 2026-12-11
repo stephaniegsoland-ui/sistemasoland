@@ -10,11 +10,19 @@ from app.core.notifications import broadcast_notification
 from app.models.procura import Procura
 from app.models.inventory import ItemInventary
 from app.models.notification import Notification
+from app.models.operations import ProcuraStatusEvent, utc_now_naive
 from app.schemas.procura import ProcuraRead, ProcuraCreate, ProcuraUpdate
 from app.core.auth import current_active_user
 from app.models.user import User
 
-AUTHORIZED_PROCURA_STATUSES = {"pending", "in_progress", "completed", "approved", "rejected"}
+AUTHORIZED_PROCURA_STATUSES = {
+    "pending_supervisor",
+    "pending_admin",
+    "approved",
+    "in_progress",
+    "completed",
+    "rejected",
+}
 
 router = APIRouter()
 
@@ -77,10 +85,18 @@ async def create_procura(
     new_procura.requester_id = user.id
     new_procura.requester_name = user.username
     new_procura.requester_department = getattr(user, "department", None)
-    new_procura.status = "pending"
+    new_procura.status = "pending_supervisor"
     new_procura.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     session.add(new_procura)
+    session.add(
+        ProcuraStatusEvent(
+            procura_id=new_procura.id,
+            from_status=None,
+            to_status=new_procura.status,
+            changed_by_user_id=user.id,
+        )
+    )
     await session.commit()
     await session.refresh(new_procura)
     return new_procura
@@ -128,14 +144,37 @@ async def update_procura(
 
     update_data = procura_in.model_dump(exclude_unset=True)
     if "status" in update_data:
-        if not hasattr(user, "level") or user.level > 2:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Solo administradores o supervisores pueden actualizar el estado.",
-            )
         status_value = str(update_data["status"]).strip().lower()
         if status_value not in AUTHORIZED_PROCURA_STATUSES:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Estado de procura no válido")
+        is_admin = bool(user.is_superuser or user.level == 1)
+        is_supervisor = user.level == 2 and not user.is_superuser
+        current_status = procura.status or "pending_supervisor"
+        allowed_transitions = {
+            "pending_supervisor": {"pending_admin", "rejected"},
+            "pending": {"pending_admin", "rejected"},
+            "pending_admin": {"approved", "rejected"},
+            "approved": {"in_progress", "rejected"},
+            "in_progress": {"completed", "rejected"},
+        }
+        permitted = (
+            is_supervisor
+            and status_value in {"pending_admin", "rejected"}
+            and status_value in allowed_transitions.get(current_status, set())
+        ) or (
+            is_admin
+            and status_value in {"approved", "rejected"}
+            and status_value in allowed_transitions.get(current_status, set())
+        ) or (
+            is_admin
+            and status_value in {"in_progress", "completed"}
+            and status_value in allowed_transitions.get(current_status, set())
+        )
+        if not permitted:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Transición no permitida. La procura requiere aprobación del supervisor y luego del administrador.",
+            )
         update_data["status"] = status_value
 
     status_changed = False
@@ -163,6 +202,16 @@ async def update_procura(
             read=False,
         )
         session.add(notification)
+    if status_changed:
+        session.add(
+            ProcuraStatusEvent(
+                procura_id=procura.id,
+                from_status=previous_status,
+                to_status=procura.status,
+                changed_by_user_id=user.id,
+                changed_at=utc_now_naive(),
+            )
+        )
 
     await session.commit()
     await session.refresh(procura)

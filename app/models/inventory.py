@@ -18,6 +18,7 @@ class ItemInventary(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     name: str = Field(index=True)
     quantity: int = Field(default=0)
+    minimum_quantity: int = Field(default=5, ge=0)
     attribute: Dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
 
     category_id: int = Field(foreign_key="category.id")

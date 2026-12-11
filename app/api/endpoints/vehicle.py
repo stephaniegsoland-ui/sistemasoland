@@ -25,6 +25,8 @@ from app.schemas.vehicle import (
     VehicleInspectionRead,
     VehicleTelemetryCreate,
     VehicleTelemetryRead,
+    ServiceCompletion,
+    VehicleUpdate,
 )
 from app.core.auth import current_active_user, get_supervisor_or_admin
 from app.core.storage import media_dir, read_upload, safe_filename_suffix
@@ -448,19 +450,50 @@ async def ingest_vehicle_telemetry(
     if telemetry_in.fuel_percent is not None and not 0 <= telemetry_in.fuel_percent <= 100:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="El combustible debe estar entre 0 y 100.")
 
+    previous_result = await session.execute(
+        select(VehicleTelemetry)
+        .where(VehicleTelemetry.vehicle_id == vehicle.id)
+        .order_by(VehicleTelemetry.recorded_at.desc())
+        .limit(1)
+    )
+    previous_telemetry = previous_result.scalar_one_or_none()
     telemetry_data = telemetry_in.model_dump(exclude_unset=True)
     telemetry_data.setdefault("recorded_at", datetime.now(timezone.utc).replace(tzinfo=None))
     telemetry = VehicleTelemetry.model_validate(telemetry_data)
     session.add(telemetry)
 
-    vehicle.km_actual = max(vehicle.km_actual, int(telemetry_data.get("odometer_km") or vehicle.km_actual))
+    previous_km = vehicle.km_actual
+    odometer_km = telemetry_data.get("odometer_km")
+    if odometer_km is not None and odometer_km < 0:
+        raise HTTPException(status_code=422, detail="El odómetro no puede ser negativo.")
+    if telemetry.speed_kmh is not None and telemetry.speed_kmh < 0:
+        raise HTTPException(status_code=422, detail="La velocidad no puede ser negativa.")
+    if telemetry.engine_temperature_c is not None and telemetry.engine_temperature_c < -50:
+        raise HTTPException(status_code=422, detail="Temperatura del motor fuera de rango.")
+    vehicle.km_actual = max(vehicle.km_actual, int(odometer_km or vehicle.km_actual))
     session.add(vehicle)
 
     alerts: list[str] = []
-    if telemetry.fuel_percent is not None and telemetry.fuel_percent <= 15:
+    if (
+        telemetry.fuel_percent is not None
+        and telemetry.fuel_percent <= 15
+        and (previous_telemetry is None or previous_telemetry.fuel_percent is None or previous_telemetry.fuel_percent > 15)
+    ):
         alerts.append(f"Combustible bajo: {telemetry.fuel_percent:.1f}%")
-    if telemetry.engine_temperature_c is not None and telemetry.engine_temperature_c >= 105:
+    if (
+        telemetry.engine_temperature_c is not None
+        and telemetry.engine_temperature_c >= 105
+        and (previous_telemetry is None or previous_telemetry.engine_temperature_c is None or previous_telemetry.engine_temperature_c < 105)
+    ):
         alerts.append(f"Temperatura crítica del motor: {telemetry.engine_temperature_c:.1f} °C")
+    if (
+        odometer_km is not None
+        and vehicle.service_interval_km
+        and vehicle.last_service_km is not None
+    ):
+        next_service_km = vehicle.last_service_km + vehicle.service_interval_km
+        if previous_km < next_service_km <= odometer_km:
+            alerts.append(f"Mantenimiento preventivo vencido a los {next_service_km:,} km")
 
     if alerts:
         recipient_id = str(vehicle.user_id or user.id)
@@ -527,6 +560,26 @@ async def vehicle_telemetry_history(
         .limit(limit)
     )
     return result.scalars().all()
+
+
+@router.post("/maintenance/{vehicle_id}/complete", response_model=VehicleRead)
+async def complete_vehicle_service(
+    vehicle_id: uuid.UUID,
+    completion: ServiceCompletion,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(get_supervisor_or_admin),
+):
+    vehicle = await session.get(Vehicle, vehicle_id)
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Vehículo no encontrado.")
+    service_km = completion.service_km if completion.service_km is not None else vehicle.km_actual
+    if service_km > vehicle.km_actual:
+        raise HTTPException(status_code=422, detail="El kilometraje del servicio no puede superar el odómetro actual.")
+    vehicle.last_service_km = service_km
+    session.add(vehicle)
+    await session.commit()
+    await session.refresh(vehicle)
+    return vehicle
 
 
 @router.get("/{vehicle_id}/record", response_model=List[FleetRecordRead])
@@ -641,6 +694,24 @@ async def create_vehicle(
     await session.commit()
     await session.refresh(new_vehicle)
     return new_vehicle
+
+
+@router.patch("/{vehicle_id}", response_model=VehicleRead)
+async def update_vehicle(
+    vehicle_id: uuid.UUID,
+    update: VehicleUpdate,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(get_supervisor_or_admin),
+):
+    vehicle = await session.get(Vehicle, vehicle_id)
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Vehículo no encontrado.")
+    for field, value in update.model_dump(exclude_unset=True).items():
+        setattr(vehicle, field, value)
+    session.add(vehicle)
+    await session.commit()
+    await session.refresh(vehicle)
+    return vehicle
 
 
 @router.post(

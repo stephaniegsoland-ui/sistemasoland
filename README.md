@@ -30,6 +30,19 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 La API estará en <http://localhost:8000>, su health check en <http://localhost:8000/health> y la documentación interactiva en <http://localhost:8000/docs>. Ejecuta pruebas con `python -m pytest -q`; Pytest y la integración compatible `httpx2` quedan fijados en `requirements.txt`.
 
+## Tareas operativas y compras
+
+- Tareas: `GET/POST /api/tasks`, `PATCH /api/tasks/{task_id}` y `POST /api/tasks/bulk-status`. Supervisores y administradores pueden asignar tareas y actualizar hasta 100 tareas abiertas/en progreso en una operación; cada usuario puede crear tareas propias y actualizar el estado de las que tiene asignadas. Las tareas con fecha límite dentro de 24 horas generan un recordatorio al responsable, y las tareas se escalan a supervisores cuando llevan 24 horas vencidas. El ciclo revisa cada 15 minutos y evita duplicados.
+- Agenda y reuniones: `GET /api/calendar/events?start=YYYY-MM-DD&end=YYYY-MM-DD` reúne fechas de tareas visibles al usuario, vencimientos documentales, solicitudes de procura pendientes, mantenimientos por kilometraje vencidos y videollamadas a las que tiene acceso. `POST /api/calendar/meetings` permite a cualquier usuario autenticado programar reuniones e invitar participantes activos; `GET /api/calendar/meetings` lista reuniones accesibles y `PATCH /api/calendar/meetings/{id}` cancela una reunión (organizador, supervisor o administrador). Los enlaces de llamada usan una sala Jitsi aleatoria; cámara y micrófono no se activan hasta que el usuario se une. Jitsi es un servicio externo.
+- Preferencias personales: `GET/PUT /api/settings/preferences` incluye el tema visual de cada cuenta (`classic`, `christmas`, `halloween`, `ocean`, `spring`); los usuarios existentes sin selección reciben `classic` por defecto.
+- Auditoría: la bitácora administrativa existente (`GET /api/settings/audit`) registra la creación/edición de tareas, operaciones masivas y acciones de cotizaciones y órdenes de compra.
+- Centro de acciones: el dashboard presenta accesos rápidos y recomendaciones priorizadas a partir de tareas vencidas, inventario, aprobaciones pendientes y disponibilidad de flota. Las notificaciones accionables abren el módulo relacionado.
+- Indicadores: `GET /api/operations/kpis` informa tareas abiertas/vencidas/escaladas, faltantes de inventario, disponibilidad de flota y tiempo promedio de aprobación de procura de los últimos 30 días.
+- Cotizaciones: después de aprobar una procura, un supervisor o administrador puede registrar cotizaciones vinculadas a empresas activas existentes. El sistema las ordena por costo y plazo y permite crear un borrador de orden.
+- Aprobación de órdenes: `POST /api/purchase-orders/{order_id}/approve` está reservado a administradores. La aprobación queda registrada, pero no envía la orden al proveedor; el envío y la compra siguen requiriendo gestión manual.
+
+Las tablas de tareas, cotizaciones, órdenes y eventos de estado de procura se crean al iniciar la API mediante `SQLModel.metadata.create_all`.
+
 ## Variables de entorno
 
 Usa `.env.example` como plantilla local y `deploy-production.env.example` como referencia para servicios de producción. Configura los valores reales en el gestor de secretos del proveedor, no en Git.

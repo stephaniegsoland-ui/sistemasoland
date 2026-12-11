@@ -17,6 +17,8 @@ class Vehicle(VehicleBase, table=True):
     __tablename__ = "vehicles"
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: Optional[uuid.UUID] = Field(default=None, foreign_key="user.id")
+    service_interval_km: Optional[int] = Field(default=None, ge=0)
+    last_service_km: Optional[int] = Field(default=None, ge=0)
     records: List["FleetRecord"] = Relationship(back_populates="vehicle")
 
 

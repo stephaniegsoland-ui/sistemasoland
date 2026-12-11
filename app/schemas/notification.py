@@ -12,6 +12,7 @@ class NotificationRead(BaseModel):
     title: str
     message: str
     type: str
+    payload: Optional[str] = None
     read: bool
     created_at: datetime
 

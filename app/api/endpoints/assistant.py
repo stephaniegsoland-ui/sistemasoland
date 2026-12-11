@@ -6,7 +6,7 @@ from typing import Literal
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -44,11 +44,18 @@ class AssistantQuery(BaseModel):
 
 async def _get_system_snapshot(session: AsyncSession) -> dict:
     companies = (await session.execute(select(Company))).scalars().all()
-    vehicles = (await session.execute(select(Vehicle))).scalars().all()
+    vehicle_ids = (await session.execute(select(Vehicle.id))).scalars().all()
     company_retentions = (await session.execute(select(CompanyRetention))).scalars().all()
     invoice_retentions = (await session.execute(select(InvoiceRetention))).scalars().all()
     users = (await session.execute(select(User))).scalars().all()
-    inventory_items = (await session.execute(select(ItemInventary))).scalars().all()
+    inventory_metrics = (
+        await session.execute(
+            select(
+                func.count(ItemInventary.id),
+                func.coalesce(func.sum(ItemInventary.quantity), 0),
+            )
+        )
+    ).one()
     procurement = (await session.execute(select(Procura))).scalars().all()
     timesheets = (await session.execute(select(Timesheet))).scalars().all()
     inspections = (await session.execute(select(VehicleInspection))).scalars().all()
@@ -86,7 +93,7 @@ async def _get_system_snapshot(session: AsyncSession) -> dict:
 
     return {
         "companies_count": len(companies),
-        "vehicles_count": len(vehicles),
+        "vehicles_count": len(vehicle_ids),
         "company_rifs": company_rifs,
         "pending_retention_total": pending_total,
         "pending_retention_count": len(
@@ -104,8 +111,8 @@ async def _get_system_snapshot(session: AsyncSession) -> dict:
         ),
         "users_count": len(users),
         "active_users_count": sum(1 for item in users if item.is_active),
-        "inventory_items_count": len(inventory_items),
-        "inventory_quantity": sum(int(item.quantity or 0) for item in inventory_items),
+        "inventory_items_count": int(inventory_metrics[0] or 0),
+        "inventory_quantity": int(inventory_metrics[1] or 0),
         "procurement_count": len(procurement),
         "pending_procurement_count": len(pending_procurement),
         "timesheets_count": len(timesheets),

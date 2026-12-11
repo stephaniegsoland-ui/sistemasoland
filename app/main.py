@@ -15,7 +15,8 @@ from app.schemas.user import UserRead, UserCreate, UserUpdate
 from app.api.endpoints import (
     categories, inventary, notifications, type_record, vehicle, procura, timesheet,
     chat, users, security, peaje, safety_permits, companies, environment, documents,
-    admin_overview, assistant, debug_photos, settings, login, quality_cad,
+    admin_overview, assistant, debug_photos, settings, login, quality_cad, operations,
+    calendar,
 )
 
 
@@ -41,12 +42,16 @@ async def lifespan(app: FastAPI):
     await ensure_default_admin_user()
     await repair_legacy_user_photos()
     reminder_task = asyncio.create_task(document_expiry_reminder_loop())
+    task_escalation_task = asyncio.create_task(operations.task_escalation_loop())
     try:
         yield
     finally:
         reminder_task.cancel()
+        task_escalation_task.cancel()
         with suppress(asyncio.CancelledError):
             await reminder_task
+        with suppress(asyncio.CancelledError):
+            await task_escalation_task
         await engine.dispose()
 
 
@@ -162,6 +167,14 @@ if os.getenv("APP_ENV", "development").lower() not in {"production", "prod"}:
 
 app.include_router(
     procura.router, prefix="/api/procura", tags=["Gestión de Procura"]
+)
+
+app.include_router(
+    operations.router, prefix="/api", tags=["Operaciones y Tareas"]
+)
+
+app.include_router(
+    calendar.router, prefix="/api/calendar", tags=["Agenda y videollamadas"]
 )
 
 app.include_router(
