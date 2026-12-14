@@ -27,7 +27,7 @@ jobs:
           --health-retries=10
     env:
       APP_ENV: test
-      DB_URL: "sqlite+aiosqlite:///:memory:"
+      DB_URL: "sqlite+aiosqlite:///./test.db"
       USE_SQLITE_FALLBACK: "false"
       SECRET: ci-only-not-a-production-secret
       DEFAULT_ADMIN_PASSWORD: ""
@@ -44,6 +44,7 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m pip install pip-audit bandit
       - run: python -m compileall -q app tests
+      - run: python -c "import asyncio; import app.main; from app.core.db import create_db_and_tables; asyncio.run(create_db_and_tables())"
       - run: python -m pytest -q
       - run: python scripts/test_company_migration.py
         env:
