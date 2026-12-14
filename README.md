@@ -90,6 +90,32 @@ En un proveedor gestionado, configura los valores de producción de la tabla ant
 
 Antes de publicar: verifica que el backup reciente se pueda leer, aplica el despliegue en una ventana controlada, revisa `/health` y el log de arranque, y prueba un flujo autenticado de extremo a extremo desde el dominio del frontend. Mantén la imagen anterior etiquetada para rollback. No inicies el bootstrap/restablecimiento de administrador sin una intervención controlada.
 
+### Protección de ramas
+
+En GitHub, configura `main` y `master` como ramas protegidas y exige estos checks:
+
+- `Backend CI / test`
+- `Frontend CI / build`
+
+No permitas bypass ni merges directos. El check backend incluye pruebas, migración MySQL, `pip-audit`, Bandit y Gitleaks.
+
+### Migraciones de base de datos
+
+La estructura se versiona con Alembic. Antes de desplegar una nueva versión:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+```
+
+Para revertir únicamente la última migración:
+
+```powershell
+python -m alembic downgrade -1
+```
+
+Haz siempre un backup antes de `upgrade` y ejecuta la migración con el mismo `DB_URL` que usa la API. La migración inicial de empresas elimina RIF duplicados conservando el registro más antiguo y aplica eliminación en cascada para retenciones.
+
 ## Health checks, monitoreo y alertas
 
 - `GET /health` devuelve `{"status":"ok"}` para confirmar que el proceso HTTP responde. Es una comprobación de vida, **no** garantiza conectividad con MySQL.

@@ -68,8 +68,15 @@ def _ensure_clip_loaded():
         import torch
 
         # load small clip model for speed
-        _clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
-        _clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+        model_revision = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
+        _clip_model = CLIPModel.from_pretrained(
+            "openai/clip-vit-base-patch32",
+            revision=model_revision,
+        )
+        _clip_processor = CLIPProcessor.from_pretrained(
+            "openai/clip-vit-base-patch32",
+            revision=model_revision,
+        )
         # put model in eval and to CPU (or GPU if available)
         _clip_model.eval()
         if torch.cuda.is_available():

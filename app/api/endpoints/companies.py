@@ -4,11 +4,11 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import select, update
 
 from app.core.auth import get_supervisor_or_admin
 from app.core.db import get_async_session
-from app.models.company import Company, CompanyRetention
+from app.models.company import Company, CompanyRetention, InvoiceRetention
 from app.models.user import User
 from app.schemas.company import (
     CompanyCreate,
@@ -128,6 +128,17 @@ async def delete_company(
     company = await session.get(Company, company_id)
     if not company:
         raise HTTPException(status_code=404, detail="Empresa no encontrada.")
+
+    await session.execute(
+        update(InvoiceRetention)
+        .where(InvoiceRetention.company_id == company_id)
+        .values(company_id=None)
+    )
+    retentions = await session.execute(
+        select(CompanyRetention).where(CompanyRetention.company_id == company_id)
+    )
+    for retention in retentions.scalars().all():
+        await session.delete(retention)
     await session.delete(company)
     await session.commit()
     return None

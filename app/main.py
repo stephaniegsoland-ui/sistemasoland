@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.request_context import RequestContextMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.db import create_db_and_tables, engine, repair_legacy_user_photos
@@ -99,6 +100,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestContextMiddleware)
 
 # Auth Settings
 app.include_router(login.router, prefix="/api/auth", tags=["Autenticación"])
