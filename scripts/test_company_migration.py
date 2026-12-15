@@ -12,6 +12,7 @@ async def prepare_legacy_schema() -> None:
     async with engine.begin() as connection:
         await connection.exec_driver_sql("SET FOREIGN_KEY_CHECKS = 0")
         for table in (
+            "peajes",
             "invoice_retentions",
             "company_retentions",
             "companies",
@@ -120,6 +121,10 @@ async def verify_migration() -> None:
             ("00000000000000000000000000000001", "J-1"),
             ("00000000000000000000000000000002", None),
         ]
+        peajes = await connection.run_sync(
+            lambda sync_connection: inspect(sync_connection).get_columns("peajes")
+        )
+        assert "driver" in {column["name"] for column in peajes}
     await engine.dispose()
 
 
