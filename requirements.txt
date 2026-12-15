@@ -19,7 +19,7 @@ httpcore==1.0.9
 httptools==0.8.0
 httpx==0.28.1
 httpx2==2.18.1
-pytest==8.4.2
+pytest==9.0.3
 idna==3.18
 Jinja2==3.1.6
 markdown-it-py==4.2.0
@@ -44,7 +44,7 @@ sentry-sdk==2.61.1
 shellingham==1.5.4
 SQLAlchemy==2.0.50
 alembic>=1.17.2
-aiomysql==0.2.0
+aiomysql==0.3.0
 aiosqlite==0.21.0
 sqlmodel==0.0.38
 tzdata>=2024.1
