@@ -1,4 +1,5 @@
 import asyncio
+import os
 import unittest
 import uuid
 from unittest.mock import AsyncMock, patch
@@ -346,7 +347,10 @@ class ChatApiTests(unittest.TestCase):
         }
 
         try:
-            with patch("app.api.endpoints.assistant.httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-key"}), patch(
+                "app.api.endpoints.assistant.httpx.AsyncClient.post",
+                new_callable=AsyncMock,
+            ) as mock_post:
                 mock_post.return_value.raise_for_status.return_value = None
                 mock_post.return_value.json.return_value = fake_response
 
